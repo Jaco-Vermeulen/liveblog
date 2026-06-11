@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# LIVEBLOG deploy — run from ANY directory:
-#   sudo /path/to/deploy-liveblog.sh
-#   sudo bash /path/to/deploy-liveblog.sh
+# LIVEBLOG production deploy — copy this ONE file to the server, then run:
+#
+#   sudo bash /root/deploy-liveblog.sh
+#
+# Pulls /opt/liveblog from GitHub, updates Docker, nginx, and TLS.
 # =============================================================================
 set -euo pipefail
 
@@ -20,7 +22,7 @@ EXTRA_SERVER_NAMES="live.maroelamedia.co.za maroelablog.jnb1.cloudlet.cloud"
 USE_NGINX="true"
 USE_HTTPS="true"
 INSTALL_NGINX="true"
-CERTBOT_EMAIL=""
+CERTBOT_EMAIL="geen-antwoord@maroelamedia.co.za"
 
 API_PORT="5000"
 WS_PORT="5100"
@@ -454,14 +456,14 @@ install_tls() {
   done
   if [[ -d "/etc/letsencrypt/live/${PUBLIC_HOST}" ]]; then
     certbot_args+=(--cert-name "${PUBLIC_HOST}" --expand)
+  elif [[ -d "/etc/letsencrypt/live/maroelablog.jnb1.cloudlet.cloud" ]]; then
+    certbot_args+=(--cert-name "maroelablog.jnb1.cloudlet.cloud" --expand)
   fi
   if certbot "${certbot_args[@]}" 2>/dev/null; then
     log "TLS OK (${domains})"
   else
-    log "WARN: certbot failed — ensure DNS points here for all names, set CERTBOT_EMAIL, re-run:"
-    log "  certbot --nginx --expand $(for h in ${domains}; do echo -n \"-d ${h} \"; done)"
+    log "WARN: certbot failed — ensure DNS for live.maroelamedia.co.za points here, then re-run"
   fi
-  # Re-apply our full config so HTTPS block always has /embed (certbot can drop it)
   write_nginx_config_file
   enable_nginx_site_only
   nginx_reload
@@ -541,13 +543,11 @@ MAIL_FROM=${mail_from}
 MAIL_SUPPRESS_SEND=${MAIL_SUPPRESS_SEND}
 EOF
   chmod 600 "${f}"
-  if grep -q "maroelablog.jnb1.cloudlet.cloud" "${f}" 2>/dev/null; then
-    log "WARN: .env still contains old host maroelablog — check PUBLIC_HOST"
+  if grep -qE '^SUPERDESK_.*maroelablog' "${f}" 2>/dev/null; then
+    log "WARN: .env SUPERDESK_* still uses maroelablog — check PUBLIC_HOST in this script"
   fi
   log "Verify: grep SUPERDESK ${f}"
   grep "^SUPERDESK" "${f}" || true
-  log "Verify: grep MAIL_SERVER ${f}"
-  grep "^MAIL_SERVER=" "${f}" || true
 }
 
 fix_selinux_nginx() {
@@ -559,13 +559,43 @@ fix_selinux_nginx() {
   fi
 }
 
+wait_for_server_healthy() {
+  local i=0 status
+  log "Waiting for liveblog-server to become healthy (ES reindex can take a few minutes)..."
+  while [[ $i -lt 90 ]]; do
+    status="$(docker inspect -f '{{.State.Health.Status}}' liveblog-server 2>/dev/null || echo missing)"
+    if [[ "${status}" == "healthy" ]]; then
+      log "liveblog-server healthy"
+      return 0
+    fi
+    if ! docker compose ps server 2>/dev/null | grep -qE 'Up|running'; then
+      log "ERROR: liveblog-server not running — last logs:"
+      docker compose logs server --tail 150
+      die "liveblog-server exited during startup — see logs above"
+    fi
+    sleep 5
+    i=$((i + 1))
+  done
+  docker compose logs server --tail 150
+  die "liveblog-server not healthy after 7.5 minutes"
+}
+
 compose_up() {
   log "docker compose in ${INSTALL_DIR}"
   cd "${INSTALL_DIR}"
   docker compose up -d --build
-  docker compose up -d --force-recreate client server
+  wait_for_server_healthy
+  docker compose up -d client
   fix_selinux_nginx
-  log "Containers started in background (client can take several minutes to compile)"
+  log "Containers up (client_web2 Vite may take a minute on first npm install)"
+}
+
+register_bundled_themes() {
+  log "Sync bundled themes (maroela, nuwe-maroela, …) from repo into MongoDB..."
+  cd "${INSTALL_DIR}"
+  if ! docker compose exec -T server bash -c "cd /opt/server && python3 manage.py register_local_themes"; then
+    log "WARN: register_local_themes failed — run manually after server is healthy"
+  fi
 }
 
 print_done() {
@@ -576,19 +606,13 @@ print_done() {
   echo "Logs:  cd ${INSTALL_DIR} && docker compose logs -f"
   echo ".env:  ${INSTALL_DIR}/.env"
   if [[ "${USE_NGINX}" == "true" ]]; then
+    echo "Also:  https://live.maroelamedia.co.za"
+    echo "       https://maroelablog.jnb1.cloudlet.cloud"
     echo "Use https://${PUBLIC_HOST} — NOT :9000 with https"
-    if [[ -n "${EXTRA_SERVER_NAMES}" ]]; then
-      echo "Also:  https://${EXTRA_SERVER_NAMES%% *} (and other EXTRA_SERVER_NAMES)"
-    fi
-  fi
-  if [[ "${USE_HTTPS}" == "true" && -z "${CERTBOT_EMAIL}" ]]; then
-    echo "TLS:   set CERTBOT_EMAIL in deploy script and re-run (covers PUBLIC_HOST + EXTRA_SERVER_NAMES)"
   fi
   if [[ "${USE_NGINX}" == "true" ]]; then
     echo "Embed: https://${PUBLIC_HOST}/embed/<blog_id>/theme/nuwe-maroela"
-    if [[ "${EXTRA_SERVER_NAMES}" == *"live.maroelamedia.co.za"* ]]; then
-      echo "       https://live.maroelamedia.co.za/embed/<blog_id>/theme/nuwe-maroela"
-    fi
+    echo "       https://live.maroelamedia.co.za/embed/<blog_id>/theme/nuwe-maroela"
   fi
   echo "================================================================================"
 }
@@ -600,6 +624,7 @@ main() {
   clone_or_pull
   write_env
   compose_up
+  register_bundled_themes
   install_nginx
   install_tls
   nginx_finalize
