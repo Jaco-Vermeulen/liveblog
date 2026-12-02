@@ -311,7 +311,7 @@ See [subsystems/rich-text-editor/README.md](subsystems/rich-text-editor/README.m
 | Blog webhooks | Composer UI | Save behaviour |
 |---------------|-------------|----------------|
 | **None** | Checkbox “Voeg pasgemaakte titel by”; title field only when checked | `show_headline` + `headline` when opted in; no featured image |
-| **One or more enabled** (blog-specific or global) | **Pasgemaakte titel** + optional **Hoofbeeld** picker | `headline` always; featured image optional (`none` default); `show_headline` false |
+| **One or more enabled** (blog-specific or global) | Same custom title checkbox + field, plus optional **Hoofbeeld** picker | Identical title behaviour (`show_headline` + `headline` drive the live blog title); featured image optional (`none` default) |
 
 - Detection: `useBlogHasWebhook` → `blogWebhooks.ts` (`webhookAppliesToBlog` matches `blog_id` or all-blogs hooks).
 - Cache: React Query key `['webhooks', 'blog', blogId]`; invalidated from **integrations-manager** on webhook save/remove (`invalidateWebhookQueries`).

@@ -82,7 +82,7 @@ describe('usePostComposer', () => {
   });
 
   it('reuses the previous headline when the pasgemaakte titel field is empty (webhook)', async () => {
-    const post = makePost({ headline: 'Vorige titel', show_headline: false });
+    const post = makePost({ headline: 'Vorige titel', show_headline: true });
     const { result } = renderHook(() => usePostComposer(blog, true));
 
     act(() => {
@@ -99,17 +99,18 @@ describe('usePostComposer', () => {
       expect.any(Array),
       expect.objectContaining({
         headline: 'Vorige titel',
-        show_headline: false,
+        show_headline: true,
       }),
     );
   });
 
-  it('sends a typed headline when the pasgemaakte titel field is filled (webhook)', async () => {
+  it('sends a typed headline as the live blog title when custom title is on (webhook)', async () => {
     const post = makePost({ headline: 'Vorige titel', show_headline: false });
     const { result } = renderHook(() => usePostComposer(blog, true));
 
     act(() => {
       result.current.loadPost(post);
+      result.current.setShowHeadline(true);
       result.current.setHeadline('Nuwe titel');
       result.current.updateBlock(0, { text: '<p>Updated body</p>' });
     });
@@ -122,7 +123,7 @@ describe('usePostComposer', () => {
       expect.any(Array),
       expect.objectContaining({
         headline: 'Nuwe titel',
-        show_headline: false,
+        show_headline: true,
       }),
     );
   });

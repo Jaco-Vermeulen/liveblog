@@ -428,17 +428,12 @@ export function usePostComposer(blog: Blog | undefined, hasWebhook = false) {
     // Empty field keeps the post's existing title instead of clearing it.
     const resolved = trimmed || previous;
 
-    if (hasWebhook) {
-      return {
-        headline: resolved,
-        show_headline: false,
-      };
-    }
+    // Same behaviour with or without a webhook: the custom title drives the live blog title.
     return {
       headline: showHeadline ? resolved : '',
       show_headline: showHeadline,
     };
-  }, [currentPost, hasWebhook, headline, showHeadline]);
+  }, [currentPost, headline, showHeadline]);
 
   const uploadFeaturedImage = useCallback(async (file: File) => {
     setUploadError(null);

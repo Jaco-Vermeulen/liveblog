@@ -24,11 +24,12 @@ export function resolveLiveBlogTitle(
   blog: { title: string; current_headline?: string | null },
   posts: Post[] = [],
 ): string {
-  const cached = blog.current_headline?.trim();
-  if (cached) return cached;
-
+  // Loaded posts are fresher than the cached blog document (updated async on the server).
   const fromPosts = resolveHeadlineFromPosts(posts);
   if (fromPosts) return fromPosts;
+
+  const cached = blog.current_headline?.trim();
+  if (cached) return cached;
 
   return blog.title;
 }

@@ -147,53 +147,37 @@ export function PostComposer({
         onFreetypeDataChange={onFreetypeDataChange}
       />
 
-      {hasWebhook ? (
-        <>
-          <LbFormField label={AF.editor.entryTitle} htmlFor="composer-entry-title">
-            <LbInput
-              id="composer-entry-title"
-              type="text"
-              value={composer.headline}
-              placeholder={AF.editor.entryTitlePlaceholder}
-              onChange={(e) => onHeadlineChange(e.target.value)}
-            />
-          </LbFormField>
+      <label className="mb-4 flex items-center gap-2 text-sm text-mar-text">
+        <input
+          type="checkbox"
+          checked={composer.showHeadline}
+          onChange={(e) => onShowHeadlineChange(e.target.checked)}
+        />
+        <span className="font-medium">{AF.editor.addCustomTitle}</span>
+      </label>
 
-          {!isFreetypeMode && (
-            <FeaturedImagePicker
-              blog={blog}
-              blocks={composer.blocks}
-              source={composer.featuredImageSource}
-              uploading={featuredImageUploading}
-              uploadError={uploadError}
-              onSourceChange={onFeaturedImageSourceChange}
-              onUpload={onUploadFeaturedImage}
-            />
-          )}
-        </>
-      ) : (
-        <>
-          <label className="mb-4 flex items-center gap-2 text-sm text-mar-text">
-            <input
-              type="checkbox"
-              checked={composer.showHeadline}
-              onChange={(e) => onShowHeadlineChange(e.target.checked)}
-            />
-            <span className="font-medium">{AF.editor.addCustomTitle}</span>
-          </label>
+      {composer.showHeadline ? (
+        <LbFormField label={AF.editor.entryTitle} htmlFor="composer-entry-title">
+          <LbInput
+            id="composer-entry-title"
+            type="text"
+            value={composer.headline}
+            placeholder={AF.editor.entryTitlePlaceholder}
+            onChange={(e) => onHeadlineChange(e.target.value)}
+          />
+        </LbFormField>
+      ) : null}
 
-          {composer.showHeadline ? (
-            <LbFormField label={AF.editor.entryTitle} htmlFor="composer-entry-title">
-              <LbInput
-                id="composer-entry-title"
-                type="text"
-                value={composer.headline}
-                placeholder={AF.editor.entryTitlePlaceholder}
-                onChange={(e) => onHeadlineChange(e.target.value)}
-              />
-            </LbFormField>
-          ) : null}
-        </>
+      {hasWebhook && !isFreetypeMode && (
+        <FeaturedImagePicker
+          blog={blog}
+          blocks={composer.blocks}
+          source={composer.featuredImageSource}
+          uploading={featuredImageUploading}
+          uploadError={uploadError}
+          onSourceChange={onFeaturedImageSourceChange}
+          onUpload={onUploadFeaturedImage}
+        />
       )}
 
       {!isFreetypeMode && (

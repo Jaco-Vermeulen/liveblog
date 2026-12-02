@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/mechanisms/auth-manager';
 import { LbAlert } from '@/components/ui/LbAlert';
@@ -35,6 +36,7 @@ export function EditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { state: authState } = useAuth();
+  const queryClient = useQueryClient();
   const { blog, isLoading, error } = useBlog(id);
   const [panel, setPanel] = useState<EditorPanel>('editor');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -58,6 +60,15 @@ export function EditorPage() {
     useEditorLiveblogSettings();
 
   useEditorEmbedRuntime();
+
+  // Posts change the cached live blog title (server updates it async), so refetch the blog.
+  useEffect(() => {
+    if (!id || previewRefreshToken === 0) return undefined;
+    const timer = setTimeout(() => {
+      void queryClient.invalidateQueries({ queryKey: ['blog', id] });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [id, previewRefreshToken, queryClient]);
 
   useEffect(() => {
     if (error instanceof LiveblogApiError && error.status === 404) {
