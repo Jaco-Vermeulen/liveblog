@@ -64,9 +64,9 @@ def env(variable, fallback_value=None):
         return [value.strip() for value in env_value.split(",")]
     elif isinstance(fallback_value, bool):
         # Cast string env value to bool.
-        if env_value in ("1", "true", "True"):
+        if env_value.lower() in ("1", "true", "yes", "on"):
             return True
-        elif env_value in ("0", "false", "False"):
+        elif env_value.lower() in ("0", "false", "no", "off"):
             return False
         else:
             return fallback_value
@@ -286,13 +286,16 @@ RESET_PASSWORD_TOKEN_TIME_TO_LIVE = int(
 ACTIVATE_ACCOUNT_TOKEN_TIME_TO_LIVE = int(env("ACTIVATE_TTL", 7))
 
 # email server
-MAIL_SERVER = env("MAIL_SERVER", "smtp.googlemail.com")
-MAIL_PORT = env("MAIL_PORT", 465)
-MAIL_USE_TLS = env("MAIL_USE_TLS", False)
+# Defaults are the production Mandrill setup (non-secret). Never fall back to the
+# legacy Gmail account: a missing .env value used to silently break all e-mail.
+# The API key has no default; liveblog/mail_health.py reports it as an error.
+MAIL_SERVER = env("MAIL_SERVER", "smtp.mandrillapp.com")
+MAIL_PORT = env("MAIL_PORT", 587)
+MAIL_USE_TLS = env("MAIL_USE_TLS", True)
 MAIL_USE_SSL = env("MAIL_USE_SSL", False)
-MAIL_USERNAME = env("MAIL_USERNAME", "liveblogsf@gmail.com")
-MAIL_PASSWORD = env("MAIL_PASSWORD", "fabric2010")
-MAIL_FROM = env("MAIL_FROM", "liveblogsf@gmail.com")
+MAIL_USERNAME = env("MAIL_USERNAME", "Maroela Media")
+MAIL_PASSWORD = env("MAIL_PASSWORD", "")
+MAIL_FROM = env("MAIL_FROM", "geen-antwoord@maroelamedia.co.za")
 MAIL_SUPPRESS_SEND = env("MAIL_SUPPRESS_SEND", False)
 EMAIL_LOGO_URL = env(
     "EMAIL_LOGO_URL",

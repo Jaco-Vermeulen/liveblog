@@ -41,6 +41,20 @@ from superdesk.factory import get_app as superdesk_app
 from superdesk.default_settings import celery_queue as instance_prefix
 
 
+def _check_mail_config(app):
+    """Log loudly at boot when outbound e-mail is misconfigured (see liveblog/mail_health.py)."""
+    import logging
+
+    from liveblog.mail_health import find_mail_config_problems
+
+    log = logging.getLogger("liveblog.mail")
+    errors, warnings = find_mail_config_problems(app.config)
+    for message in errors:
+        log.error("MAIL CONFIG ERROR: %s", message)
+    for message in warnings:
+        log.warning("MAIL CONFIG WARNING: %s", message)
+
+
 def get_app(config=None):
     """App factory.
 
@@ -68,6 +82,8 @@ def get_app(config=None):
 
     # Create superdesk app instance.
     app = superdesk_app(config, media_storage)
+
+    _check_mail_config(app)
 
     setup_apm(app, settings.ELASTICSEARCH_INDEX)
 

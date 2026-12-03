@@ -42,14 +42,16 @@ x-liveblog-env: &liveblog-env
   C_FORCE_ROOT: "true"
   # Public Iframely key (MD5); editor uses key= on iframe.ly/api/oembed
   IFRAMELY_KEY: ${IFRAMELY_KEY:-a5ee9a89addd13b7a2e3a48c23e74e8d}
-  MAIL_SERVER: ${MAIL_SERVER:-}
-  MAIL_PORT: ${MAIL_PORT:-}
-  MAIL_USE_TLS: ${MAIL_USE_TLS:-}
-  MAIL_USE_SSL: ${MAIL_USE_SSL:-}
-  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  # Mandrill defaults so a missing .env value can never fall back to the legacy Gmail account.
+  # MAIL_PASSWORD (API key) has no default and must come from .env on the server.
+  MAIL_SERVER: ${MAIL_SERVER:-smtp.mandrillapp.com}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USE_TLS: ${MAIL_USE_TLS:-true}
+  MAIL_USE_SSL: ${MAIL_USE_SSL:-false}
+  MAIL_USERNAME: ${MAIL_USERNAME:-Maroela Media}
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-  MAIL_FROM: ${MAIL_FROM:-}
-  MAIL_SUPPRESS_SEND: ${MAIL_SUPPRESS_SEND:-}
+  MAIL_FROM: ${MAIL_FROM:-geen-antwoord@maroelamedia.co.za}
+  MAIL_SUPPRESS_SEND: ${MAIL_SUPPRESS_SEND:-false}
   EMAIL_LOGO_URL: ${EMAIL_LOGO_URL:-https://mcusercontent.com/3d8f21b3e2/images/3a06e0a5-db1d-a4ea-cac2-8e87fb118fd0.png}
 
 services:
@@ -132,6 +134,8 @@ services:
       - ./server/liveblog/auth/db.py:/opt/server/liveblog/auth/db.py:ro
       - ./server/liveblog/auth/emails.py:/opt/server/liveblog/auth/emails.py:ro
       - ./server/liveblog/auth/__init__.py:/opt/server/liveblog/auth/__init__.py:ro
+      - ./server/liveblog/mail_health.py:/opt/server/liveblog/mail_health.py:ro
+      - ./server/scripts/mail_healthcheck.py:/opt/server/scripts/mail_healthcheck.py:ro
       - ./server/liveblog/users/services.py:/opt/server/liveblog/users/services.py:ro
       - ./server/liveblog/auth/email_assets:/opt/server/liveblog/auth/email_assets:ro
       - ./server/superdesk/templates:/opt/server/superdesk/templates:ro

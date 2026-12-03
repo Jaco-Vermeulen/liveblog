@@ -49,7 +49,7 @@ AMAZON_REGION=""
 AMAZON_CONTAINER_NAME=""
 SENTRY_DSN=""
 # Must match Maroela web LIVEBLOG_WEBHOOK_SECRET when web auth is enabled.
-LIVEBLOG_WEBHOOK_SECRET=""
+LIVEBLOG_WEBHOOK_SECRET="${LIVEBLOG_WEBHOOK_SECRET:-}"
 
 # Mandrill (Mailchimp Transactional) — password is the API key; username is not validated by Mandrill
 MAIL_SERVER="smtp.mandrillapp.com"
@@ -57,7 +57,9 @@ MAIL_PORT="587"
 MAIL_USE_TLS="true"
 MAIL_USE_SSL="false"
 MAIL_USERNAME="Maroela Media"
-MAIL_PASSWORD="REDACTED_MANDRILL_KEY"
+# Secret: never stored in git. Leave empty to keep the value already in ${INSTALL_DIR}/.env,
+# or pass MAIL_PASSWORD in the environment for a run (sudo MAIL_PASSWORD=... bash deploy-liveblog.sh).
+MAIL_PASSWORD="${MAIL_PASSWORD:-}"
 MAIL_FROM="geen-antwoord@maroelamedia.co.za"
 MAIL_SUPPRESS_SEND="false"
 
@@ -512,7 +514,7 @@ clone_or_pull() {
     log "git pull ${INSTALL_DIR}"
     git -C "${INSTALL_DIR}" fetch origin
     git -C "${INSTALL_DIR}" checkout "${BRANCH}"
-    git -C "${INSTALL_DIR}" pull --ff-only origin "${BRANCH}"
+    git -C "${INSTALL_DIR}" reset --hard "origin/${BRANCH}"
   else
     log "git clone ${INSTALL_DIR}"
     mkdir -p "$(dirname "${INSTALL_DIR}")"
@@ -520,8 +522,18 @@ clone_or_pull() {
   fi
 }
 
+read_env_value() {
+  # Print KEY's value from an env file (surrounding quotes stripped). Empty if missing.
+  local key="$1" file="$2"
+  [[ -f "${file}" ]] || return 0
+  sed -n "s/^${key}=//p" "${file}" | tail -n 1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/'
+}
+
 write_env() {
   local f="${INSTALL_DIR}/.env"
+  # Secrets live only on the server. If CONFIG/env left them empty, keep what .env already has.
+  if [[ -z "${MAIL_PASSWORD}" ]]; then MAIL_PASSWORD="$(read_env_value MAIL_PASSWORD "${f}")"; fi
+  if [[ -z "${LIVEBLOG_WEBHOOK_SECRET}" ]]; then LIVEBLOG_WEBHOOK_SECRET="$(read_env_value LIVEBLOG_WEBHOOK_SECRET "${f}")"; fi
   log "write ${f}"
   cat >"${f}" <<EOF
 SUPERDESK_URL=${SUPERDESK_URL}
@@ -628,7 +640,7 @@ ensure_latest_deploy_script() {
   [[ -d "${INSTALL_DIR}/.git" ]] || return 0
   git -C "${INSTALL_DIR}" fetch origin 2>/dev/null || true
   git -C "${INSTALL_DIR}" checkout "${BRANCH}" 2>/dev/null || true
-  git -C "${INSTALL_DIR}" pull --ff-only origin "${BRANCH}" 2>/dev/null || true
+  git -C "${INSTALL_DIR}" reset --hard "origin/${BRANCH}" 2>/dev/null || true
   [[ -f "${repo_script}" ]] || return 0
   local self="${BASH_SOURCE[0]}"
   if [[ "${self}" != /* ]]; then
@@ -638,6 +650,17 @@ ensure_latest_deploy_script() {
     log "Outdated copy $(basename "${self}") — re-running ${repo_script}"
     exec bash "${repo_script}" "$@"
   fi
+}
+
+mail_healthcheck() {
+  # Fails the deploy if outbound mail is misconfigured (e.g. Gmail fallback, empty MAIL_PASSWORD).
+  # Validates the config the container loaded and does an SMTP LOGIN. Sends NO e-mail.
+  log "Mail health check (SMTP login only, no e-mail sent)..."
+  cd "${INSTALL_DIR}"
+  if ! docker compose exec -T server python3 /opt/server/scripts/mail_healthcheck.py; then
+    die "Mail health check FAILED: reset/invite e-mails would not be delivered. Fix MAIL_* in ${INSTALL_DIR}/.env, then re-run this script."
+  fi
+  log "Mail health check OK"
 }
 
 print_done() {
@@ -688,6 +711,7 @@ main() {
   install_nginx
   install_tls
   nginx_finalize
+  mail_healthcheck
   print_done
 }
 
